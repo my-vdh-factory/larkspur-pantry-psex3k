@@ -323,7 +323,8 @@ def test_p7_merged_ticket_gets_no_reply(env):
     ("tue", "2026-03-08T17:59:59Z", "2026-W11", False),   # Sunday 17:59:59: this Tuesday
     ("tue", "2026-03-08T18:00:00Z", "2026-W12", True),    # exactly 18:00: closed (D4)
     ("tue", "2026-03-09T07:00:00Z", "2026-W12", True),    # Monday 07:00: following week
-    ("thu", "2026-03-10T17:59:00Z", "2026-W11", False),   # Tuesday 17:59: this Thursday
+    ("thu", "2026-03-03T17:59:00Z", "2026-W10", False),   # Tuesday 17:59 (rules-v1, tue 18:00): this Thursday
+    ("thu", "2026-03-10T17:59:00Z", "2026-W12", True),    # Tuesday 17:59 (rules-v2, tue 12:00): following week
     ("thu", "2026-03-09T10:00:00Z", "2026-W11", False),   # P1-e2: Monday 10:00, Thursday box
     ("sat", "2026-03-12T18:01:00Z", "2026-W12", True),    # Thursday 18:01: following Saturday
     ("sat", "2026-03-12T17:00:00Z", "2026-W11", False),

@@ -30,9 +30,11 @@ def parse_cutoff(spec: Any) -> tuple[int, time] | None:
     return wd, time(int(m.group(2)), int(m.group(3)))
 
 
-def cutoff_map(params: dict, kitchen: dict | None) -> dict[str, tuple[int, time]]:
+def cutoff_map(params: dict, kitchen: dict | None, pinned: set[str] | frozenset = frozenset()
+               ) -> dict[str, tuple[int, time]]:
     """Delivery day -> (cutoff weekday, cutoff time). Params ``<day>_cutoff`` (R2) are the base;
-    kitchen_get_cutoffs (the live system R2 says to read) wins where it answers."""
+    kitchen_get_cutoffs (the live system R2 says to read) wins where it answers, except for ``pinned`` days
+    whose cutoff a change order moved (the rule set in force decides those)."""
     out: dict[str, tuple[int, time]] = {}
     for key, spec in params.items():
         m = re.match(r"^([a-z]{3})_cutoff$", str(key))
@@ -45,7 +47,7 @@ def cutoff_map(params: dict, kitchen: dict | None) -> dict[str, tuple[int, time]
         for day, spec in k.items():
             c = parse_cutoff(spec)
             d = str(day).lower()[:3]
-            if c and d in DAYS:
+            if c and d in DAYS and not (d in pinned and d in out):
                 out[d] = c
     return out
 
