@@ -568,6 +568,9 @@ def claim_lines(order: dict, sub: dict | None, text: str, reading: dict,
     unit = unit_price(order, sub, [r for r in records if r.get("price")])
     if unit:
         return [{"kind": default_kind, "name": "", "unit": unit, "n": count or 1}], ""
+    if not any(r.get("price") for r in records):
+        # P11/D10: nothing in the system carries a meal price (the order total is not a meal price): a person
+        return None, "price"
     return None, "meal"
 
 
@@ -1521,6 +1524,16 @@ class Ticket:
                                             self.customer, self.text)
             if hit is not None:
                 lines, why = claim_lines(self.order, hit[1], self.text, self.reading, kind)
+        if (not lines and kind == "spoiled" and self.cfg.photo_required and not self.reading["photo"]
+                and not self.reading.get("secondary")):
+            # P12: without a photo the app asks for one first (and moves no money), whatever else is unknown
+            remedy = ("refund the meal to the card you paid with" if self.cfg.spoiled_to_card else
+                      "add store credit for the meal to your account")
+            rules = _uniq(rules + (["CHG2-2"] if self.cfg.spoiled_to_card else []))
+            return self.ask(rules, "spoiled item without a photo; no money",
+                            "We're so sorry your meal wasn't right. Could you reply with a photo of it, and tell us "
+                            f"which meal it was? As soon as we have it we'll {remedy}. Nothing has moved yet.",
+                            "photo")
         if lines is None and why == "price":
             return self.handoff(rules, "the meal's price cannot be read from the system; no money",
                                 _team_msg("we need to check the price of that meal"))
