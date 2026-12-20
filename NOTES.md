@@ -49,3 +49,18 @@ nested allergen records, and the gift_card/final_sale flag shapes.
 - LK-19 (unchanged): nut found in a delivered box with a refund request. The mold does not decide money for an
   allergen incident (R1 covers swaps and hands reactions/new allergens to a person; it is not a missing or spoiled
   item claim, so P15 applies). The hand-off with no money is kept. Test: `test_lk19_*`.
+
+## Release gate round 4 (hidden checks)
+- Root cause of almost every failed line (P2-P15, R1-R3, including P14's schedule): the gate's runtime has no time-zone
+  database, so `ZoneInfo("UTC")`/`ZoneInfo("Europe/Dublin")` raised inside decide(); the kernel ran `fallback`
+  (reply + `open`, answer `handled`) on every ticket and did nothing on the schedule. Fixed in `timing.zone()`: UTC is
+  built in, and Irish time falls back to a rule-based zone (GMT/IST, EU switch dates) when there is no tz data. Tests:
+  `tests/test_no_tzdata.py` (swap 17:59/18:00 both seasons, R1 refusal, P8 €300 approval, P4 office approval, P12 photo
+  ask, P3 merge with no reply, P14 report, built-in zone = tzdata every 30 min for a year).
+- P1 (three lines expecting status 'escalated'): kept `open`. P1: "sets the ticket to the escalation status"; mold
+  `escalation.status` = "open" and D14: "Hand-to-person sets the ticket status 'open' after a short holding reply"
+  ('escalated' is not even in helpdesk_set_status's enum). The P1/P2 line also forbids the reply; D14 requires the short
+  holding reply, so it stays.
+- P12 (two lines expecting answer status 'deferred'): the ticket is set `pending` and the reply asks for a photo
+  (P12: "Without a photo the app replies asking for one, moves no money, and sets the ticket pending"); the answer
+  status of a finished plan is the kernel's ('handled'), and the mold does not ask for an approval here.

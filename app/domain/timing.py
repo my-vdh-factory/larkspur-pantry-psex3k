@@ -6,7 +6,7 @@ Nothing here reads the machine clock: every function takes the moment it reasons
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -50,11 +50,73 @@ def cutoff_map(params: dict, kitchen: dict | None) -> dict[str, tuple[int, time]
     return out
 
 
-def zone(name: str | None) -> ZoneInfo:
-    try:
-        return ZoneInfo(name or "UTC")
-    except Exception:
-        return ZoneInfo("UTC")
+def _last_sunday(year: int, month: int) -> date:
+    d = date(year, month, 31)
+    return d - timedelta(days=(d.weekday() + 1) % 7)
+
+
+class EuWesternTime(tzinfo):
+    """Europe/Dublin (and London/Lisbon) without a time-zone database: UTC+0 in winter, UTC+1 in summer,
+    switching at 01:00 UTC on the last Sunday of March and of October (EU rule). Used only when the
+    runtime has no tz data (the release gate's container), so cutoffs and weeks still read right."""
+
+    def __init__(self, key: str):
+        self.key = key
+
+    def _bounds_utc(self, year: int) -> tuple[datetime, datetime]:
+        return (datetime.combine(_last_sunday(year, 3), time(1)), datetime.combine(_last_sunday(year, 10), time(1)))
+
+    def utcoffset(self, dt: datetime | None) -> timedelta:
+        if dt is None:
+            return timedelta(0)
+        start, end = self._bounds_utc(dt.year)
+        wall = dt.replace(tzinfo=None, fold=0)
+        # spring forward: wall 01:00-02:00 does not exist (read as summer time); fall back: wall 01:00-02:00
+        # happens twice (fold=0 summer, fold=1 winter)
+        if start <= wall < end:
+            return timedelta(hours=1)
+        if end <= wall < end + timedelta(hours=1) and not dt.fold:
+            return timedelta(hours=1)
+        return timedelta(0)
+
+    def dst(self, dt: datetime | None) -> timedelta:
+        return self.utcoffset(dt)
+
+    def tzname(self, dt: datetime | None) -> str:
+        return "IST" if self.utcoffset(dt) else "GMT"
+
+    def fromutc(self, dt: datetime) -> datetime:
+        u = dt.replace(tzinfo=None)
+        start, end = self._bounds_utc(u.year)
+        if start <= u < end:
+            return (u + timedelta(hours=1)).replace(tzinfo=self)
+        fold = 1 if end <= u < end + timedelta(hours=1) else 0
+        return u.replace(tzinfo=self, fold=fold)
+
+    def __repr__(self) -> str:
+        return f"EuWesternTime({self.key!r})"
+
+
+_EU_WESTERN = {"europe/dublin", "europe/london", "europe/lisbon", "eire", "gb", "portugal"}
+_ZONES: dict[str, tzinfo] = {}
+
+
+def zone(name: str | None) -> tzinfo:
+    """The named zone. Works without the system tz database: UTC is built in, Irish time has a rule-based
+    fallback; an unknown zone falls back to UTC."""
+    key = str(name or "UTC").strip() or "UTC"
+    if key in _ZONES:
+        return _ZONES[key]
+    z: tzinfo
+    if key.upper() in ("UTC", "Z", "GMT", "ETC/UTC", "ETC/GMT"):
+        z = timezone.utc
+    else:
+        try:
+            z = ZoneInfo(key)
+        except Exception:
+            z = EuWesternTime(key) if key.lower() in _EU_WESTERN else timezone.utc
+    _ZONES[key] = z
+    return z
 
 
 def to_dt(value: Any, naive_tz: str | None = "UTC") -> datetime | None:
