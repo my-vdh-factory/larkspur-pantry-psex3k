@@ -962,7 +962,12 @@ async def find_duplicate(ctx: Any, tid: str, order_id: str, customer: str, readi
     ids: list[str] = []
     for q in _uniq([order_id, customer]):
         res, _ = await read(ctx, "helpdesk_search", {"query": q})
-        got = res.get("ticket_ids") if isinstance(res, dict) else res if isinstance(res, list) else None
+        got = None
+        if isinstance(res, dict):
+            # the sample shape is {"ticket_ids": [...]}; accept ticket records under "tickets"/"results" too
+            got = first(res, "ticket_ids", "tickets", "results", "items")
+        elif isinstance(res, list):
+            got = res
         for x in got or []:
             oid = _id(x, "ticket_id")
             if oid and oid != tid and oid not in ids:

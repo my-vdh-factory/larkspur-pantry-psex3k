@@ -64,3 +64,14 @@ nested allergen records, and the gift_card/final_sale flag shapes.
 - P12 (two lines expecting answer status 'deferred'): the ticket is set `pending` and the reply asks for a photo
   (P12: "Without a photo the app replies asking for one, moves no money, and sets the ticket pending"); the answer
   status of a finished plan is the kernel's ('handled'), and the mold does not ask for an approval here.
+
+## Release gate round 5 (same failure list as round 4)
+- The listed failures match round 4 line for line (every ticket: reply + `open`, answer `handled` = the crash
+  fallback), so they predate the tz-database fix. Re-checked the current code with no tz database, with a configured
+  model reader (stubbed `ctx.extract`), and with examiner-style records (`ticket_id`/`customer_id`/`lines`/
+  `price_cents`, naive and offset `created_at`): no crash, and P10 17:59/18:00, R1, P8, P4, P12, P1 and P3 all decide per the mold.
+- Fixed (P3): a `helpdesk_search` answer carrying ticket records (`{"tickets": [...]}`) instead of `ticket_ids` was
+  read as no duplicates, so the second ticket was acted on again. Both shapes are read now.
+  Test: `tests/test_gate_round5.py`.
+- P1 x3 (expects 'escalated'): kept `open`. P1: "sets the ticket to the escalation status"; mold escalation.status = "open"; helpdesk_set_status enum is open/pending/solved/closed.
+- P12 x2 (expects answer 'deferred'): kept. P12: "Without a photo the app replies asking for one, moves no money, and sets the ticket pending"; that plan finishes and P12 asks for no approval, so the kernel answers 'handled'.
