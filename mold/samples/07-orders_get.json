@@ -1,0 +1,9 @@
+{
+ "tool": "orders_get",
+ "args": {
+  "order_id": "O-101"
+ },
+ "response": {
+  "error": "order_unknown"
+ }
+}

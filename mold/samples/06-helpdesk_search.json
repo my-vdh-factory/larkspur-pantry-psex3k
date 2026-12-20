@@ -1,0 +1,9 @@
+{
+ "tool": "helpdesk_search",
+ "args": {
+  "query": "meal"
+ },
+ "response": {
+  "ticket_ids": []
+ }
+}

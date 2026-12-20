@@ -1,0 +1,9 @@
+{
+ "tool": "orders_search",
+ "args": {
+  "customer": "CST-1001"
+ },
+ "response": {
+  "order_ids": []
+ }
+}

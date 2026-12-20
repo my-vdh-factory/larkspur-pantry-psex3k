@@ -1,0 +1,9 @@
+{
+ "tool": "helpdesk_search",
+ "args": {
+  "query": "account"
+ },
+ "response": {
+  "ticket_ids": []
+ }
+}

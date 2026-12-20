@@ -1,0 +1,9 @@
+{
+ "tool": "teamchat_get_approval",
+ "args": {
+  "approval_id": "A-101"
+ },
+ "response": {
+  "error": "approval_unknown"
+ }
+}

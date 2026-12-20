@@ -1,0 +1,9 @@
+{
+ "tool": "orders_get_subscription",
+ "args": {
+  "subscription_id": "S-101"
+ },
+ "response": {
+  "error": "subscription_unknown"
+ }
+}

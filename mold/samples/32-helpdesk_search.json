@@ -1,0 +1,9 @@
+{
+ "tool": "helpdesk_search",
+ "args": {
+  "query": "teamchat@1.0.0"
+ },
+ "response": {
+  "ticket_ids": []
+ }
+}

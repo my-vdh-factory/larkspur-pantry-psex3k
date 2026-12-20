@@ -1,0 +1,9 @@
+{
+ "tool": "payments_get",
+ "args": {
+  "order_id": "O-101"
+ },
+ "response": {
+  "error": "order_unknown"
+ }
+}

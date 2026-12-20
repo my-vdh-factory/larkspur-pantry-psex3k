@@ -1,0 +1,9 @@
+{
+ "tool": "helpdesk_get_ticket",
+ "args": {
+  "ticket_id": "T-101"
+ },
+ "response": {
+  "error": "ticket_unknown"
+ }
+}
