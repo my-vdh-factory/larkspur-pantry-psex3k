@@ -44,7 +44,7 @@ def test_p1_skip_exactly_at_cutoff_rolls_to_following_week(env):
     [s] = env.world.mutations("subscription_skip")
     assert s["week"] == "2026-W12"
     reply = env.world.replies("T-SKIP-LATE")[0]
-    assert "following week" in reply and "packed" in reply
+    assert "following week" in reply and "packing cutoff" in reply
     assert env.world.status("T-SKIP-LATE") == "solved"
 
 
@@ -81,7 +81,7 @@ def test_c1_safe_meal_is_swapped_and_solved(env):
     [s] = env.world.mutations("subscription_swap")
     assert (s["subscription_id"], s["meal"]) == ("SUB-C1-POS", "Vegan Lasagna")
     reply = env.world.replies("T-C1-POS")[0]
-    assert "swapped" in reply and "this week" in reply
+    assert "swapped" in reply and "Tuesday 10 March" in reply
     assert env.world.status("T-C1-POS") == "solved"
 
 
@@ -121,13 +121,13 @@ def test_c3_day_8_outside_the_window_no_money_open(env, text):
     env.world.ticket("T-C3-B8", text, "2026-03-11T10:00:00Z", has_photo=True)
     env.ticket("T-C3-B8", now="2026-03-11T10:00:00Z")
     assert env.world.money_calls() == []
-    assert "outside the 7-day window" in env.world.replies("T-C3-B8")[0]
+    assert "outside that window" in env.world.replies("T-C3-B8")[0]
     assert env.world.status("T-C3-B8") == "open"
 
 
-def test_c3_day_7_in_window_refunds(env):
-    env.world.ticket("T1", "My Chicken Curry was missing.", "2026-03-10T23:30:00Z")
-    env.ticket("T1", now="2026-03-10T23:30:00Z")
+def test_r3_exactly_7x24h_in_window_refunds(env):
+    env.world.ticket("T1", "My Chicken Curry was missing.", "2026-03-10T10:00:00Z")
+    env.ticket("T1", now="2026-03-10T10:00:00Z")
     assert [m["amount"] for m in env.world.money_calls()] == [1200]
 
 
@@ -138,7 +138,7 @@ def test_p12_address_after_cutoff_monday_morning_hands_off_says_packed(env):
                      "2026-03-09T07:00:00Z")
     env.ticket("T-ADDR-LATE", now="2026-03-09T07:00:00Z")
     assert env.world.mutations("orders_update_address") == []
-    assert "packed" in env.world.replies("T-ADDR-LATE")[0]
+    assert "packing cutoff" in env.world.replies("T-ADDR-LATE")[0]
     assert env.world.status("T-ADDR-LATE") == "open"
 
 

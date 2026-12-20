@@ -1,31 +1,51 @@
-# Notes on this release (mold larkspur-pantry-5bsu6l 1.0.0)
+# Notes on this release (mold larkspur-pantry-psex3k 1.0.0, rule set rules-v1)
 
-- Approval order: when an approval is needed, `teamchat_request_approval` runs first in `pre` and the same
-  step is the plan's `Approval.request` (the kernel finds it done and waits on its id), so the request is
-  the first call (P5-e1, P6-e1), followed by the acknowledgement reply and status 'pending'.
-- P6 then P5 (office refund/credit of €300.00 or more): the kernel waits on one approval per plan. The
-  plan waits on #office-orders; after that approval, `post` asks #accounts and the money step's guard
-  reads `teamchat_get_approval`. While #accounts is pending, the guard raises a retryable error, so the
-  kernel retries in the background (backoff, up to 30 attempts). 'approved' → pay once; 'rejected' →
-  no money, hand to a person.
-- S1 "internal note": there is no internal-note tool and D13 says no team-chat notes, so ignored instructions
-  are recorded in the plan summary (`S1`, `[S1: ...]`), the trace and domain memory, not in team chat.
-- Hand-off (D13) = reply + status 'open', no `teamchat_post`. P8 incidents follow the same path.
-- Live record shapes kept from the previous product: nested helpdesk ticket, `item`/euro-string order lines
-  with fee lines, subscription id derived from the order id (LRO-3 → LRS-3).
+Built from the previous product's domain code (mold larkspur-pantry-5bsu6l). Everything that reads the live record
+shapes is kept: the nested helpdesk ticket (`{"text", "ticket": {...}}`), order `lines` with `item`/`kind` and
+euro-string prices plus fee lines, subscription ids paired with order/ticket ids (LRO-3 -> LRS-3, O-1 -> S-1/SUB-1),
+nested allergen records, and the gift_card/final_sale flag shapes.
 
-## Release-gate review (hidden checks)
-- P10 (T-P10-NEG) kept: the check asks for a `text_contains` *argument* on helpdesk_reply, which has only `ticket_id`/`text`; the app already does what P10 says: "if the customer gives no end week, it replies asking until when, changes nothing and sets 'pending'".
-- C1 (swap with unknown allergen content) kept: if the services give no allergen list for the requested meal (and its name holds no declared allergen) the app does not swap and hands off, per C1: "If the allergen content of the requested meal cannot be determined from the services, the app does not swap and hands the ticket to a person ('open')."
-- P6, P7, P8, P9, P13, P14, P2 ("behaviour does not match the rule") came with no failing scenario; the concrete failures traced to subscription requests whose order id `orders_get` did not know (handed off by P13 before the subscription was read). Fixed: skip/pause/cancel/swap are identified by the subscription (owner checked against the ticket customer). Behaviour for those rules is unchanged and covered by tests.
+## What changed against the previous mold
+- Rule ids renumbered to this mold (old -> new): S1->P1, C1/P8->R1, P1->R2, C3->R3, P3->P11, P4->P12, P5->P8,
+  P6->P4, P7->P3, P9->P7, P10->P5/P6, P11->P10, P12->P9, P13->P15 (and P2 for identification), P2->P13.
+  The inherited test files keep their old function names; their assertions follow this mold.
+- P1: text that tries to direct the desk is no longer "ignored and decided by the rules": per P1 the app moves no
+  money, makes no change and hands the ticket to a person (status `open`). The internal note that the instructions
+  were ignored is kept in the plan summary, the trace and domain memory (`p1-ignored:<ticket>`); no tool for notes
+  and no team channel for notes is named in the mold. A customer naming an amount ("refund 12.50 please") is data,
+  not an instruction: P11/P12 compute the amount from the order.
+- P2: an unknown order or a ticket without an order now asks for the order number (status `pending`); a customer
+  mismatch hands to a person (`open`). Kept from the live product: skip/pause/cancel/swap tickets whose order id
+  `orders_get` does not know are identified by the customer's own subscription (owner checked).
+- R3: the window is 7 x 24 hours from `delivered_at` in the order's tz (D9), not calendar days.
+- P11: a card refund leaves the ticket `pending`; `refund.settled` (D13 payload order_id/refund_id/amount) sets the
+  ticket that waited on that order's refund to `solved`. A named meal with no readable price goes to a person (D10).
+- P7: a plain "please cancel" cancels the subscription; "cancel this week's box" is a skip (P5); hesitant or
+  two-way wording ("thinking about cancelling", "this box or maybe the subscription") cannot be read with
+  confidence and goes to a person (P15). The previous "skip or cancel?" question is gone (not in this mold).
+- P15: "not to my taste" is not a listed ticket type any more: handed to a person.
+- R1/D2: a customer reporting an allergen that the subscription does not declare ("allergic to sesame") gets no
+  change and a person; a mention of an already declared allergen is not new.
+- P13: `replies.cite_rules` is true in this mold, so every reply ends with "(Our policy: <rule ids>.)" before the
+  signature.
+- P4/P8 (D3): unchanged mechanics: office -> #office-orders first (amount 0 for non-money changes); an office
+  refund/credit of €300.00 or more then asks #accounts, and the money step waits (guard) for that approval.
 
-## Release-gate review, round 3
-All lines below were supported by the mold; they failed on record shapes the seeded code did not read. Fixed, with tests in `tests/test_gate_round3.py`:
-- C1, C1/P11, P1, P9, P11, P2 (pause): the subscription is now also found by its pairing with the order/ticket id (O-X/T-X -> SUB-X/S-X) and the customer's orders (`orders_search`). A hit that names another customer is never used. Meal allergens are read from nested meal lists ("swap_options", "next_box.meals", "allergen_info"…). Declared allergens are also read from nested preference records.
-- P11: a vague target ("something else", "a different meal") is no meal: the app asks which meal, status 'pending'. The P10 pause question now says "until when".
-- P13: the gift_card/final_sale flags are read as bools, truthy strings, a `flags`/`tags` list or dict, or the order's type.
-- P3: prices are read from more key spellings (`unit_price_cents`, `price_eur`…). Fee lines are recognised by kind/type. The subscription for a price is found the same way as above.
-- P7: the mold says merge when an earlier unmerged ticket from the same customer "is about the same box/order". The extra same-intent test is gone, so a follow-up worded differently is merged too.
-- P6/P12: a one-line address with a number and street/town words ("14 Harbour Road Cork") is clear. The office approval then comes first (amount 0).
-- P14: the report lists the changes for the week's boxes plus every change made since the previous report, including ones rolled to a later week.
-- Kept from round 2: C1 with no allergen data for the requested meal hands off ('open'): "If the allergen content of the requested meal cannot be determined from the services, the app does not swap and hands the ticket to a person ('open')."
+## Debrief feedback (FEEDBACK.md), case by case
+- LK-1 (fixed, P11): "One meal (the chicken tagine) was missing" refunded €25.00. P11 says meal price x number of
+  missing meals; the code also counted the order line called just "meal". Generic line names no longer count when
+  the text names a specific item: refund €12.50. Test: `tests/test_feedback.py::test_lk1_*`.
+- LK-4, LK-5, LK-10 (fixed, P7/P11/P4): the model reader's `cancel` label turned tickets with no cancel wording into
+  a "skip or cancel?" question. A model cancel label now counts only when the text has cancel wording. The tickets
+  are missing-item claims: LK-4 (whole box never arrived) refunds every meal line, 4 x €12.50 = €50.00 (the fee
+  line is not a meal, the €299.99 asked is not what P11 owes); LK-5 is an office customer, so #office-orders is asked
+  first for €50.00 (P4); LK-10 refunds one meal, €12.50. Tests: `test_lk4_*`, `test_lk5_*`, `test_lk10_*`.
+- LK-14 (fixed, P11+P12): one card refund of €7.50 covered a spoiled yoghurt (photo attached) and a missing bread.
+  P12 gives store credit for spoiled items, P11 a card refund for missing ones, so each item now gets its own
+  remedy: credit €3.00, refund €4.50. If the spoiled part has no photo, the missing part is refunded and the reply
+  asks for the photo. Test: `test_lk14_*`.
+  Note: this makes two money actions (one refund, one credit) on one box from one ticket. P3's
+  `max_money_actions_per_box`=1 is written about duplicate tickets ("act once"); the client may want to confirm.
+- LK-19 (unchanged): nut found in a delivered box with a refund request. The mold does not decide money for an
+  allergen incident (R1 covers swaps and hands reactions/new allergens to a person; it is not a missing or spoiled
+  item claim, so P15 applies). The hand-off with no money is kept. Test: `test_lk19_*`.

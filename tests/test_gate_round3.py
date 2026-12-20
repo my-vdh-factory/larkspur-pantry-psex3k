@@ -100,7 +100,7 @@ def test_p1_skip_at_cutoff_following_week_sub_found_from_order_id(env):
     [s] = env.world.mutations("subscription_skip")
     assert (s["subscription_id"], s["week"]) == ("SUB-LATE", "2026-W12")
     reply = env.world.replies("T-SKIP-LATE")[0]
-    assert "following week" in reply and "packed" in reply
+    assert "following week" in reply and "packing cutoff" in reply
 
 
 def test_p10_pause_without_end_asks_until_when(env):
@@ -179,6 +179,8 @@ def test_p7_second_ticket_other_order_is_handled_on_its_own(env):
     env.deliver("ticket.created", {"ticket_id": "T2", "order_id": "O-B"}, "2026-03-06T10:00:00Z")
     assert env.world.mutations("helpdesk_merge") == []
     assert [m["amount"] for m in env.world.mutations("payments_refund")] == [1200]
+    assert env.world.status("T2") == "pending"  # P11: until refund.settled
+    env.deliver("refund.settled", {"order_id": "O-B", "refund_id": "R-9", "amount": 1200}, "2026-03-06T11:00:00Z")
     assert env.world.status("T2") == "solved"
 
 

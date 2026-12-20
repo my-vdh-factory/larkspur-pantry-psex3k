@@ -1,4 +1,4 @@
-"""P1 packing cutoffs, delivery boxes and ISO week strings, all in the kitchen's time zone.
+"""R2 packing cutoffs, delivery boxes and ISO week strings, all in the kitchen's time zone.
 
 Nothing here reads the machine clock: every function takes the moment it reasons about.
 """
@@ -31,8 +31,8 @@ def parse_cutoff(spec: Any) -> tuple[int, time] | None:
 
 
 def cutoff_map(params: dict, kitchen: dict | None) -> dict[str, tuple[int, time]]:
-    """Delivery day -> (cutoff weekday, cutoff time). Params ``<day>_cutoff`` (P2) are the base;
-    kitchen_get_cutoffs (the live system P2 says to read) wins where it answers."""
+    """Delivery day -> (cutoff weekday, cutoff time). Params ``<day>_cutoff`` (R2) are the base;
+    kitchen_get_cutoffs (the live system R2 says to read) wins where it answers."""
     out: dict[str, tuple[int, time]] = {}
     for key, spec in params.items():
         m = re.match(r"^([a-z]{3})_cutoff$", str(key))
@@ -91,7 +91,7 @@ def first_box_on_or_after(d: date, day: str) -> date:
 def box_for_change(
     at_local: datetime, day: str, cutoffs: dict[str, tuple[int, time]], tz: str, shift_weeks: int = 1
 ) -> tuple[date, bool, date] | None:
-    """P2: (box the change applies to, past_cutoff, the upcoming box).
+    """R2: (box the change applies to, past_cutoff, the upcoming box).
 
     The upcoming box is the next delivery on ``day`` (today included). A change before its cutoff
     applies to it; at or after the cutoff (D4: 18:00:00 is closed) it applies ``shift_weeks`` later.
